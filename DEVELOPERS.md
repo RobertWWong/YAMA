@@ -79,20 +79,30 @@ Password: yama_dev
 
 ### Common Commands
 
+**Using helper script (recommended):**
 ```bash
 # Generate a new migration after model changes
-.venv/bin/alembic revision --autogenerate -m "Description of changes"
+./scripts/migrate.sh generate "Description of changes"
 
 # Apply all pending migrations
-.venv/bin/alembic upgrade head
+./scripts/migrate.sh upgrade
 
 # Rollback one migration
-.venv/bin/alembic downgrade -1
+./scripts/migrate.sh downgrade
 
 # View migration history
-.venv/bin/alembic history
+./scripts/migrate.sh history
 
 # View current migration version
+./scripts/migrate.sh current
+```
+
+**Direct alembic commands:**
+```bash
+.venv/bin/alembic revision --autogenerate -m "Description of changes"
+.venv/bin/alembic upgrade head
+.venv/bin/alembic downgrade -1
+.venv/bin/alembic history
 .venv/bin/alembic current
 ```
 
@@ -187,13 +197,13 @@ with op.batch_alter_table('users') as batch_op:
 1. **Modify SQLAlchemy models** in `app/db/models/`
 2. **Generate migration:**
    ```bash
-   .venv/bin/alembic revision --autogenerate -m "Add user avatar field"
+   ./scripts/migrate.sh generate "Add user avatar field"
    ```
 3. **Review generated file** in `alembic/versions/`
 4. **Edit if needed** (add data migrations, fix issues)
 5. **Test upgrade:**
    ```bash
-   .venv/bin/alembic upgrade head
+   ./scripts/migrate.sh upgrade
    ```
 6. **Verify in database:**
    ```bash
@@ -201,11 +211,11 @@ with op.batch_alter_table('users') as batch_op:
    ```
 7. **Test downgrade:**
    ```bash
-   .venv/bin/alembic downgrade -1
+   ./scripts/migrate.sh downgrade
    ```
 8. **Re-apply and commit:**
    ```bash
-   .venv/bin/alembic upgrade head
+   ./scripts/migrate.sh upgrade
    git add alembic/versions/<new_file>.py app/db/models/
    git commit -m "Add user avatar field"
    ```
@@ -215,19 +225,19 @@ with op.batch_alter_table('users') as batch_op:
 **"Target database is not up to date"**
 ```bash
 # Check current version
-.venv/bin/alembic current
+./scripts/migrate.sh current
 
 # Check what's pending
-.venv/bin/alembic history
+./scripts/migrate.sh history
 
 # Apply pending migrations
-.venv/bin/alembic upgrade head
+./scripts/migrate.sh upgrade
 ```
 
 **"Can't locate revision"**
 ```bash
 # Stamp database to specific version (use carefully!)
-.venv/bin/alembic stamp head
+.venv/bin/alembic stamp head  # No script wrapper for this
 ```
 
 **Start fresh (local dev only)**
@@ -237,5 +247,5 @@ docker-compose down -v
 docker-compose up -d
 
 # Re-run migrations
-.venv/bin/alembic upgrade head
+./scripts/migrate.sh upgrade
 ```

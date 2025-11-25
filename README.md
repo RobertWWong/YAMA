@@ -11,7 +11,7 @@ docker-compose up -d
 cp .env.example .env
 
 # Run migrations
-.venv/bin/alembic upgrade head
+./scripts/migrate.sh upgrade
 
 # Run FastAPI (activate venv first)
 .venv/bin/uvicorn app.main:app --reload
