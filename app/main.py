@@ -7,6 +7,7 @@ app = FastAPI(
     openapi_url=f"{settings.API_V1_PREFIX}/openapi.json"
 )
 
+# need to figure out other things
 
 @app.get("/health")
 async def health_check():

@@ -1,0 +1,241 @@
+# Developer Guide
+
+## Environment Setup (mise)
+
+This project uses [mise](https://mise.jdx.dev/) for managing Python and Go versions automatically.
+
+### Installation
+
+```bash
+# macOS/Linux
+curl https://mise.run | sh
+
+# Or via package manager
+brew install mise  # macOS
+```
+
+### Usage
+
+```bash
+# mise automatically activates when you cd into the project directory
+cd /path/to/YAMA
+
+# Verify versions are correct
+mise current
+# Should show: python 3.12, go 1.22, uv latest
+
+# Install dependencies (mise auto-creates .venv)
+pip install -r requirements.txt
+
+# Run commands (mise auto-activates .venv)
+alembic upgrade head
+uvicorn app.main:app --reload
+```
+
+### Configuration
+
+The `.mise.toml` file defines:
+- **Python 3.12** - Required for FastAPI async features
+- **Go 1.22** - For future Go services
+- **uv** - Fast Python package installer
+- **Auto venv** - Creates `.venv` automatically
+
+### Benefits
+
+- No manual `source .venv/bin/activate` needed
+- Consistent Python/Go versions across team
+- Auto-switches versions per project
+- Works with shell integration (add to `.bashrc`/`.zshrc`):
+  ```bash
+  eval "$(mise activate bash)"  # or zsh, fish
+  ```
+
+---
+
+## Database Access
+
+### Via Terminal (psql)
+```bash
+# Connect to PostgreSQL
+PGPASSWORD=yama_dev psql -h localhost -p 5434 -U yama -d yama
+
+# List tables
+PGPASSWORD=yama_dev psql -h localhost -p 5434 -U yama -d yama -c "\dt"
+
+# View table schema
+PGPASSWORD=yama_dev psql -h localhost -p 5434 -U yama -d yama -c "\d+ users"
+```
+
+### Via DB Client (DBeaver, TablePlus, pgAdmin, etc.)
+```
+Host:     localhost
+Port:     5434
+Database: yama
+Username: yama
+Password: yama_dev
+```
+
+## Database Migrations (Alembic)
+
+### Common Commands
+
+```bash
+# Generate a new migration after model changes
+.venv/bin/alembic revision --autogenerate -m "Description of changes"
+
+# Apply all pending migrations
+.venv/bin/alembic upgrade head
+
+# Rollback one migration
+.venv/bin/alembic downgrade -1
+
+# View migration history
+.venv/bin/alembic history
+
+# View current migration version
+.venv/bin/alembic current
+```
+
+### Migration Best Practices
+
+#### 1. Always Review Auto-Generated Migrations
+Alembic's `--autogenerate` is smart but not perfect. Always review the generated migration file before applying:
+
+```bash
+# After generating migration
+cat alembic/versions/<migration_id>_description.py
+```
+
+**Common issues to check:**
+- Dropped tables/columns (might be unintended)
+- Missing indexes on foreign keys
+- Enum changes (requires special handling in PostgreSQL)
+
+#### 2. Test Migrations Both Ways
+Always test both upgrade AND downgrade:
+
+```bash
+# Apply migration
+.venv/bin/alembic upgrade head
+
+# Test rollback
+.venv/bin/alembic downgrade -1
+
+# Re-apply
+.venv/bin/alembic upgrade head
+```
+
+#### 3. One Logical Change Per Migration
+Keep migrations focused:
+- ✅ Good: "Add user avatar field"
+- ✅ Good: "Create messages table"
+- ❌ Bad: "Add avatar, fix indexes, update enums"
+
+#### 4. Never Edit Applied Migrations
+Once a migration is applied (especially in production):
+- **Never** modify the migration file
+- Create a new migration to fix issues
+- Exception: Local development only, no one else has applied it
+
+#### 5. Handle Data Migrations Carefully
+For migrations that transform data:
+
+```python
+def upgrade():
+    # Schema change first
+    op.add_column('users', sa.Column('full_name', sa.String(200)))
+    
+    # Data migration
+    connection = op.get_bind()
+    connection.execute(
+        "UPDATE users SET full_name = display_name WHERE full_name IS NULL"
+    )
+    
+    # Constraints after data is migrated
+    op.alter_column('users', 'full_name', nullable=False)
+```
+
+#### 6. Enum Changes in PostgreSQL
+PostgreSQL enums require special handling:
+
+```python
+# Don't use autogenerate for enum changes
+# Manually write migrations like this:
+
+def upgrade():
+    # Add new enum value
+    op.execute("ALTER TYPE message_type ADD VALUE 'voice'")
+
+def downgrade():
+    # Can't remove enum values in PostgreSQL
+    # Must recreate the type (complex, avoid if possible)
+    pass
+```
+
+#### 7. Use Batch Operations for SQLite (if testing)
+If you ever test with SQLite:
+
+```python
+with op.batch_alter_table('users') as batch_op:
+    batch_op.add_column(sa.Column('avatar', sa.String(512)))
+```
+
+### Migration Workflow
+
+**When changing models:**
+
+1. **Modify SQLAlchemy models** in `app/db/models/`
+2. **Generate migration:**
+   ```bash
+   .venv/bin/alembic revision --autogenerate -m "Add user avatar field"
+   ```
+3. **Review generated file** in `alembic/versions/`
+4. **Edit if needed** (add data migrations, fix issues)
+5. **Test upgrade:**
+   ```bash
+   .venv/bin/alembic upgrade head
+   ```
+6. **Verify in database:**
+   ```bash
+   PGPASSWORD=yama_dev psql -h localhost -p 5434 -U yama -d yama -c "\d+ users"
+   ```
+7. **Test downgrade:**
+   ```bash
+   .venv/bin/alembic downgrade -1
+   ```
+8. **Re-apply and commit:**
+   ```bash
+   .venv/bin/alembic upgrade head
+   git add alembic/versions/<new_file>.py app/db/models/
+   git commit -m "Add user avatar field"
+   ```
+
+### Troubleshooting
+
+**"Target database is not up to date"**
+```bash
+# Check current version
+.venv/bin/alembic current
+
+# Check what's pending
+.venv/bin/alembic history
+
+# Apply pending migrations
+.venv/bin/alembic upgrade head
+```
+
+**"Can't locate revision"**
+```bash
+# Stamp database to specific version (use carefully!)
+.venv/bin/alembic stamp head
+```
+
+**Start fresh (local dev only)**
+```bash
+# Drop all tables
+docker-compose down -v
+docker-compose up -d
+
+# Re-run migrations
+.venv/bin/alembic upgrade head
+```
