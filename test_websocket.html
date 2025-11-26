@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>YAMA WebSocket Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 20px auto;
+            padding: 20px;
+        }
+        .client-container {
+            display: flex;
+            gap: 20px;
+            margin-top: 20px;
+        }
+        .client {
+            flex: 1;
+            border: 2px solid #ccc;
+            border-radius: 8px;
+            padding: 15px;
+        }
+        .client.connected {
+            border-color: #4CAF50;
+        }
+        .status {
+            padding: 8px;
+            border-radius: 4px;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+        .status.connected {
+            background-color: #4CAF50;
+            color: white;
+        }
+        .status.disconnected {
+            background-color: #f44336;
+            color: white;
+        }
+        .messages {
+            height: 300px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            padding: 10px;
+            margin: 10px 0;
+            background-color: #f9f9f9;
+        }
+        .message {
+            margin: 5px 0;
+            padding: 8px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            position: relative;
+        }
+        .message:hover::after {
+            content: attr(data-timestamp);
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            white-space: nowrap;
+            margin-bottom: 5px;
+        }
+        .message.sent {
+            background-color: #e3f2fd;
+            text-align: right;
+        }
+        .message.received {
+            background-color: #f1f8e9;
+        }
+        .message.system {
+            background-color: #fff3e0;
+            font-style: italic;
+        }
+        input[type="text"] {
+            width: calc(100% - 70px);
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        button {
+            padding: 8px 15px;
+            margin: 2px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .connect-btn {
+            background-color: #4CAF50;
+            color: white;
+        }
+        .disconnect-btn {
+            background-color: #f44336;
+            color: white;
+        }
+        .send-btn {
+            background-color: #2196F3;
+            color: white;
+        }
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+    <h1>🚀 YAMA WebSocket Test</h1>
+    <p>Test multiple users connecting and sending messages</p>
+
+    <div class="client-container">
+        <!-- Client 1 -->
+        <div class="client" id="client1">
+            <h2>User 1</h2>
+            <div class="status disconnected" id="status1">Disconnected</div>
+            <button class="connect-btn" onclick="connect(1)">Connect</button>
+            <button class="disconnect-btn" onclick="disconnect(1)">Disconnect</button>
+            <div class="messages" id="messages1"></div>
+            <form onsubmit="sendMessage(event, 1)">
+                <input type="text" id="input1" placeholder="Type a message..." autocomplete="off"/>
+                <button type="submit" class="send-btn">Send</button>
+            </form>
+        </div>
+
+        <!-- Client 2 -->
+        <div class="client" id="client2">
+            <h2>User 2</h2>
+            <div class="status disconnected" id="status2">Disconnected</div>
+            <button class="connect-btn" onclick="connect(2)">Connect</button>
+            <button class="disconnect-btn" onclick="disconnect(2)">Disconnect</button>
+            <div class="messages" id="messages2"></div>
+            <form onsubmit="sendMessage(event, 2)">
+                <input type="text" id="input2" placeholder="Type a message..." autocomplete="off"/>
+                <button type="submit" class="send-btn">Send</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const clients = {
+            1: { ws: null, userId: 1 },
+            2: { ws: null, userId: 2 }
+        };
+
+        function addMessage(clientId, text, type = 'received', timestamp = null) {
+            const messagesDiv = document.getElementById(`messages${clientId}`);
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${type}`;
+            messageDiv.textContent = text;
+            
+            if (timestamp) {
+                const date = new Date(timestamp);
+                messageDiv.setAttribute('data-timestamp', date.toLocaleString());
+            }
+            
+            messagesDiv.appendChild(messageDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        function updateStatus(clientId, connected) {
+            const statusDiv = document.getElementById(`status${clientId}`);
+            const clientDiv = document.getElementById(`client${clientId}`);
+            
+            if (connected) {
+                statusDiv.textContent = 'Connected';
+                statusDiv.className = 'status connected';
+                clientDiv.classList.add('connected');
+            } else {
+                statusDiv.textContent = 'Disconnected';
+                statusDiv.className = 'status disconnected';
+                clientDiv.classList.remove('connected');
+            }
+        }
+
+        function connect(clientId) {
+            if (clients[clientId].ws) {
+                addMessage(clientId, 'Already connected', 'system');
+                return;
+            }
+
+            const ws = new WebSocket(`ws://localhost:8000/ws?token=${clients[clientId].userId}`);
+            
+            ws.onopen = () => {
+                addMessage(clientId, '[OK] Connected to server', 'system');
+                updateStatus(clientId, true);
+            };
+
+            ws.onmessage = (event) => {
+                try {
+                    const data = JSON.parse(event.data);
+                    
+                    if (data.type === 'message') {
+                        // Display only the message content
+                        addMessage(clientId, data.content, 'received', data.timestamp);
+                    } else if (data.type === 'connection') {
+                        // Replace user_1 with "User 1" and user_2 with "User 2"
+                        const displayMessage = data.message
+                            .replace(/user_1/g, 'User 1')
+                            .replace(/user_2/g, 'User 2');
+                        addMessage(clientId, `[OK] ${displayMessage}`, 'system');
+                    } else if (data.type === 'sent') {
+                        // Delivery confirmation - ignore or show subtle indicator
+                    } else {
+                        // Other message types
+                        addMessage(clientId, JSON.stringify(data), 'system');
+                    }
+                } catch {
+                    addMessage(clientId, event.data, 'system');
+                }
+            };
+
+            ws.onclose = () => {
+                addMessage(clientId, '[X] Disconnected from server', 'system');
+                updateStatus(clientId, false);
+                clients[clientId].ws = null;
+            };
+
+            ws.onerror = (error) => {
+                addMessage(clientId, '[!] Error occurred', 'system');
+            };
+
+            clients[clientId].ws = ws;
+        }
+
+        function disconnect(clientId) {
+            if (clients[clientId].ws) {
+                clients[clientId].ws.close();
+                clients[clientId].ws = null;
+            }
+        }
+
+        function sendMessage(event, clientId) {
+            event.preventDefault();
+            
+            const input = document.getElementById(`input${clientId}`);
+            const message = input.value.trim();
+            
+            if (!message) return;
+            
+            if (!clients[clientId].ws) {
+                addMessage(clientId, '[!] Not connected', 'system');
+                return;
+            }
+
+            // Determine recipient (send to the other user)
+            const recipientId = clientId === 1 ? 2 : 1;
+
+            const payload = {
+                type: 'message',
+                content: message,
+                from: clients[clientId].userId,
+                to: recipientId,
+                timestamp: new Date().toISOString()
+            };
+
+            clients[clientId].ws.send(JSON.stringify(payload));
+            addMessage(clientId, message, 'sent', payload.timestamp);
+            input.value = '';
+        }
+
+        // Auto-connect on load (optional)
+        // window.onload = () => {
+        //     connect(1);
+        //     connect(2);
+        // };
+    </script>
+</body>
+</html>

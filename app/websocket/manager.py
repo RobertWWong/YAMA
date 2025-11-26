@@ -35,7 +35,7 @@ class ConnectionManager:
         - WebSocket.accept(): https://fastapi.tiangolo.com/advanced/websockets/#awaiting-for-messages-and-sending-messages
         - Connection handling: https://www.starlette.io/websockets/#accepting-connections
         """
-        await websocket.accept(websocket, WebSocket)
+        await websocket.accept()
         self.active_connections[user_id] = websocket
         logger.info(f"User {user_id} connected")
 
@@ -50,10 +50,9 @@ class ConnectionManager:
         - Disconnect handling: https://fastapi.tiangolo.com/advanced/websockets/#disconnections-and-multiple-clients
         - WebSocketDisconnect: https://www.starlette.io/websockets/#websocketdisconnect
         """
-        # TODO: Remove from active_connections
-        self.active_connections.remove(user_id)
-        # TODO: Log the disconnection
-        logger.info(f"User {user_id} disconnected")
+        if user_id in self.active_connections:
+            del self.active_connections[user_id]
+            logger.info(f"User {user_id} disconnected")
 
     async def send_personal_message(self, message: str, user_id: str):
         """
@@ -67,12 +66,14 @@ class ConnectionManager:
         - WebSocket.send_text(): https://fastapi.tiangolo.com/advanced/websockets/#sending-and-receiving-messages
         - Error handling: https://www.starlette.io/websockets/#sending-data
         """
-        try:
-            websocket = self.active_connections[user_id]
-            await websocket.send_text(message)
-        except Exception as e:
-            logger.error(f"Error sending message to user {user_id}: {e}")
-            raise  e
+        if user_id in self.active_connections:
+            try:
+                websocket = self.active_connections[user_id]
+                await websocket.send_text(message)
+            except Exception as e:
+                logger.error(f"Error sending message to user {user_id}: {e}")
+        else:
+            logger.warning(f"User {user_id} not connected to this server")
 
     async def broadcast(self, message: str):
         """
@@ -86,13 +87,11 @@ class ConnectionManager:
         - Broadcasting pattern: https://fastapi.tiangolo.com/advanced/websockets/#handling-disconnections-and-multiple-clients
         - Async iteration: https://docs.python.org/3/library/asyncio-task.html#asyncio.gather
         """
-        # TODO: Loop through all active_connections
-        try:
-            for connection in self.active_connections:
-                await connection.send_text(message)
-        except Exception as e:
-            logger.error(f"Error broadcasting message: {e}")
-            raise e
+        for websocket in self.active_connections.values():
+            try:
+                await websocket.send_text(message)
+            except Exception as e:
+                logger.error(f"Error broadcasting message: {e}")
 
     def is_connected(self, user_id: str) -> bool:
         """
