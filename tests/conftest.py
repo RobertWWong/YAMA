@@ -22,5 +22,9 @@ async def db_session():
         await session.execute(text("TRUNCATE TABLE users CASCADE"))
         await session.commit()
         yield session
+
+        # # Clean up tables after test
+        # await session.execute(text("TRUNCATE TABLE users CASCADE"))
+        # await session.commit()
     
     await engine.dispose()

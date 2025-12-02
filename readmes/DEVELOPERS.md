@@ -52,6 +52,68 @@ The `.mise.toml` file defines:
 
 ---
 
+## Authentication & Testing
+
+### Using Access Tokens in Code
+
+When testing protected endpoints or using authentication dependencies:
+
+```python
+from fastapi.security import HTTPAuthorizationCredentials
+from app.auth.jwt_auth import JWTAuthService
+
+# 1. Register/login user and generate tokens
+user = await JWTAuthService.register_user(
+    "user@example.com", "password123", "Test User", db_session
+)
+tokens = JWTAuthService.generate_tokens(user.firebase_uid)
+
+# 2. Create credentials object (simulates: Authorization: Bearer <token>)
+credentials = HTTPAuthorizationCredentials(
+    scheme="Bearer",
+    credentials=tokens["access_token"]
+)
+
+# 3. Use with authentication dependencies
+from app.auth.dependencies import get_current_user
+current_user = await get_current_user(credentials, db_session)
+```
+
+**In HTTP requests:**
+```bash
+# Using curl
+curl -H "Authorization: Bearer <access_token>" http://localhost:8000/api/v1/users/me
+
+# Using httpie
+http GET localhost:8000/api/v1/users/me Authorization:"Bearer <access_token>"
+```
+
+### Running Tests
+
+```bash
+# Run all tests
+pytest
+
+# Run specific test file
+pytest tests/test_auth/test_jwt_auth.py
+
+# Run with coverage
+pytest --cov=app --cov-report=html
+
+# Run verbose
+pytest -v
+```
+
+**Test Database Setup:**
+```bash
+# One-time setup (creates yama_test database)
+bash setup_test_db.sh
+```
+
+Tests use a **separate test database** (`yama_test`) to avoid affecting dev data.
+
+---
+
 ## Database Access
 
 ### Via Terminal (psql)
