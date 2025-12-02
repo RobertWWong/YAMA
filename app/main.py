@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
 from app.config import settings
 from app.websocket import router as ws_router
 
@@ -17,6 +18,10 @@ app.include_router(ws_router, tags=["websocket"])
 @app.get("/health")
 async def health_check():
     return {"status": "healthy"}
+
+@app.get("/chatroom")
+async def root():
+    return FileResponse("test_websocket.html")
 
 if __name__ == "__main__":
     import uvicorn

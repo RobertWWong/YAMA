@@ -8,9 +8,10 @@ from app.db.base import Base
 class User(Base):
     __tablename__ = "users"
 
-    # Firebase UID as primary key
+    # Firebase UID as primary key (also used for JWT auth user IDs)
     firebase_uid: Mapped[str] = mapped_column(String(128), primary_key=True)
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
+    password_hash: Mapped[str | None] = mapped_column(String(255))  # Null for Firebase users
     display_name: Mapped[str] = mapped_column(String(100), nullable=False)
     phone_number: Mapped[str | None] = mapped_column(String(20), unique=True, index=True)
     avatar_url: Mapped[str | None] = mapped_column(String(512))
