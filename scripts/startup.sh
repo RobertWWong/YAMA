@@ -34,16 +34,9 @@ docker-compose up -d
 echo "⏳ Waiting for PostgreSQL..."
 sleep 3
 
-# Check if venv exists
-if [ ! -d .venv ]; then
-    echo "🐍 Creating virtual environment..."
-    python3 -m venv .venv
-fi
-
-# Activate venv and install dependencies
+# Install dependencies with mise
 echo "📦 Installing dependencies..."
-source .venv/bin/activate
-pip install -q -r requirements.txt
+mise exec -- pip install -q -r requirements.txt
 
 # Run migrations
 echo "🗄️  Running database migrations..."
@@ -53,11 +46,18 @@ echo "🗄️  Running database migrations..."
 echo "✨ Starting FastAPI server..."
 echo ""
 echo "Server running at: http://0.0.0.0:8000"
-echo "Health check: http://0.0.0.0:8000/he/alth"
-echo "WebSocket test UI: http://0.0.0.0:8000/"
-echo "Chatroom at: http://0.0.0.0:8000/chatroom"
+echo "API Documentation: http://0.0.0.0:8000/docs"
+echo "ReDoc: http://0.0.0.0:8000/redoc"
+echo "Health check: http://0.0.0.0:8000/health"
+echo "Chatroom test: http://0.0.0.0:8000/chatroom"
+echo ""
+echo "Auth Endpoints:"
+echo "  POST /api/v1/auth/register"
+echo "  POST /api/v1/auth/login"
+echo "  POST /api/v1/auth/refresh"
+echo "  GET  /api/v1/auth/me"
 echo ""
 echo "Press Ctrl+C to stop"
 echo ""
 
-uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+mise exec -- uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload

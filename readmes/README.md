@@ -4,17 +4,25 @@ Yet Another Messaging App. Whatsapp clone POC using Python FastAPI, GO, Kafka, R
 ## Quick Start
 
 ```bash
-# Start databases
-docker-compose up -d
+# One-command startup (recommended)
+./scripts/startup.sh
 
-# Copy env template
-cp .env.example .env
+# Or manual steps:
+docker-compose up -d              # Start PostgreSQL + Redis
+cp .env.example .env              # Copy env template (if needed)
+mise exec -- pip install -r requirements.txt
+./scripts/migrate.sh upgrade      # Run migrations
+mise exec -- uvicorn app.main:app --reload
+```
 
-# Run migrations
-./scripts/migrate.sh upgrade
+**Access Points:**
+- API Docs: http://localhost:8000/docs
+- ReDoc: http://localhost:8000/redoc
+- Health: http://localhost:8000/health
 
-# Run FastAPI (activate venv first)
-.venv/bin/uvicorn app.main:app --reload
+**Test Auth Flow:**
+```bash
+mise exec -- python test_auth_flow.py
 ```
 
 ## Developer Documentation
@@ -30,7 +38,35 @@ See [DEVELOPERS.md](DEVELOPERS.md) for:
 - **Database**: PostgreSQL with asyncpg driver
 - **Cache/Pub-Sub**: Redis
 - **Storage**: S3 for media files
-- **Auth**: Firebase Auth
+- **Auth**: JWT (self-managed) + Firebase Auth (future)
+- **Version Management**: mise (Python 3.12, Go 1.22)
+
+## Project Status
+
+- ✅ **Phase 1: Foundation** (100% Complete)
+  - Database schema (users, chatrooms, messages, clients)
+  - JWT authentication (register, login, refresh, me)
+  - Password hashing with bcrypt
+  - API documentation (Swagger/ReDoc)
+  - Testing infrastructure
+
+- 🚧 **Phase 2: Core Messaging** (Next)
+  - WebSocket connection management
+  - Redis pub/sub integration
+  - Send/receive messages
+  - Message persistence
+
+- ⏳ **Phase 3: Essential Features**
+  - Group chats
+  - Typing indicators
+  - Read receipts
+  - Message history
+
+- ⏳ **Phase 4: Scale & Polish**
+  - Media uploads (S3)
+  - Push notifications
+  - Load testing
+  - Performance tuning
 
 ## Tech Stack Rationale
 

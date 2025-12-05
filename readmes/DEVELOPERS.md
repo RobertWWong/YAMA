@@ -52,7 +52,76 @@ The `.mise.toml` file defines:
 
 ---
 
+## Quick Start
+
+### Option 1: Use Startup Script (Recommended)
+```bash
+./scripts/startup.sh
+```
+
+This script will:
+1. Start PostgreSQL and Redis (Docker)
+2. Install dependencies with mise
+3. Run database migrations
+4. Start FastAPI server with hot reload
+
+### Option 2: Manual Steps
+```bash
+# Start databases
+docker-compose up -d
+
+# Install dependencies
+mise exec -- pip install -r requirements.txt
+
+# Run migrations
+./scripts/migrate.sh upgrade
+
+# Start server
+mise exec -- uvicorn app.main:app --reload
+```
+
+### Access Points
+- **API Docs (Swagger)**: http://localhost:8000/docs
+- **ReDoc**: http://localhost:8000/redoc
+- **Health Check**: http://localhost:8000/health
+- **Chatroom Test**: http://localhost:8000/chatroom
+
+---
+
 ## Authentication & Testing
+
+### Testing Auth Flow
+
+**End-to-End Test Script:**
+```bash
+# Terminal 1: Start server
+mise exec -- uvicorn app.main:app --reload
+
+# Terminal 2: Run test
+mise exec -- python test_auth_flow.py
+```
+
+**Manual Testing with curl:**
+```bash
+# 1. Register
+curl -X POST http://localhost:8000/api/v1/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"email":"test@example.com","password":"SecurePass123!","display_name":"Test User"}'
+
+# 2. Login
+curl -X POST http://localhost:8000/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"test@example.com","password":"SecurePass123!"}'
+
+# 3. Get profile (use access_token from login)
+curl -X GET http://localhost:8000/api/v1/auth/me \
+  -H "Authorization: Bearer <access_token>"
+
+# 4. Refresh token
+curl -X POST http://localhost:8000/api/v1/auth/refresh \
+  -H "Content-Type: application/json" \
+  -d '{"refresh_token":"<refresh_token>"}'
+```
 
 ### Using Access Tokens in Code
 
@@ -92,16 +161,16 @@ http GET localhost:8000/api/v1/users/me Authorization:"Bearer <access_token>"
 
 ```bash
 # Run all tests
-pytest
+mise exec -- pytest
 
 # Run specific test file
-pytest tests/test_auth/test_jwt_auth.py
+mise exec -- pytest tests/test_auth/test_jwt_auth.py
 
 # Run with coverage
-pytest --cov=app --cov-report=html
+mise exec -- pytest --cov=app --cov-report=html
 
 # Run verbose
-pytest -v
+mise exec -- pytest -v
 ```
 
 **Test Database Setup:**
@@ -111,6 +180,22 @@ bash setup_test_db.sh
 ```
 
 Tests use a **separate test database** (`yama_test`) to avoid affecting dev data.
+
+---
+
+## API Endpoints
+
+### Authentication
+- `POST /api/v1/auth/register` - Create new user
+- `POST /api/v1/auth/login` - Get access tokens
+- `POST /api/v1/auth/refresh` - Refresh access token
+- `GET /api/v1/auth/me` - Get current user profile
+
+### Health & Docs
+- `GET /health` - Health check
+- `GET /docs` - Swagger UI (interactive)
+- `GET /redoc` - ReDoc documentation
+- `GET /chatroom` - WebSocket test UI
 
 ---
 
