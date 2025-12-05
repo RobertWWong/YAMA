@@ -116,7 +116,7 @@ case "$TEST_GROUP" in
         echo -e "${RED}⚠️  Make sure server is running in another terminal:${NC}"
         echo -e "${RED}   mise exec -- uvicorn app.main:app --reload${NC}\n"
         read -p "Press Enter when server is running (or Ctrl+C to cancel)..."
-        mise exec -- python test_auth_flow.py
+        mise exec -- pytest tests/e2e/ -v
         ;;
         
     integration)
